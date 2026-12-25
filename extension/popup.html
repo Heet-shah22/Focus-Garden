@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    body {
+      margin: 0;
+      width: 240px;
+      padding: 16px;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: #141e17;
+      color: #edf2eb;
+    }
+    h1 { margin: 0 0 6px; font-size: 1rem; }
+    p { margin: 0 0 12px; font-size: 0.82rem; color: #aebcaf; line-height: 1.4; }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+      background: rgba(255,255,255,0.08);
+      color: #b8c7b9;
+    }
+    .badge.is-on { background: rgba(124,201,151,0.18); color: #7cc997; }
+    button {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(124,201,151,0.35);
+      background: transparent;
+      color: #edf2eb;
+      font-weight: 600;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    button:hover { background: rgba(124,201,151,0.15); }
+    button[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <span class="badge" id="status-badge">Idle</span>
+  <h1>Focus Garden</h1>
+  <p id="status-text">Website blocking is currently off.</p>
+  <button type="button" id="unlock-btn" hidden>Emergency Unlock</button>
+  <script src="popup.js"></script>
+</body>
+</html>

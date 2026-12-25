@@ -74,6 +74,10 @@
     return 'light';
   }
 
+  const DESKTOP_BLOCKER_URL = 'http://127.0.0.1:47821';
+  const DEFAULT_BLOCKED_SITES = 'youtube.com, instagram.com, reddit.com, x.com';
+  const DEFAULT_BLOCKED_APPS = 'Discord, Spotify, Steam, WhatsApp';
+
   function createDefaultState() {
     const durations = {
       work: MODES.work.defaultMinutes,
@@ -92,6 +96,12 @@
       todaySessions: 0,
       soundEnabled: true,
       theme: getPreferredTheme(),
+      focusLock: {
+        enabled: false,
+        blockedSites: DEFAULT_BLOCKED_SITES,
+        blockedApps: DEFAULT_BLOCKED_APPS,
+        appAction: 'minimize',
+      },
     };
   }
 
@@ -153,6 +163,14 @@
         if (remainingMs <= 0) remainingMs = maxDuration;
       }
 
+      const rawLock = parsed.focusLock && typeof parsed.focusLock === 'object' ? parsed.focusLock : {};
+      const focusLock = {
+        enabled: Boolean(rawLock.enabled),
+        blockedSites: typeof rawLock.blockedSites === 'string' ? rawLock.blockedSites.slice(0, 1000) : DEFAULT_BLOCKED_SITES,
+        blockedApps: typeof rawLock.blockedApps === 'string' ? rawLock.blockedApps.slice(0, 600) : DEFAULT_BLOCKED_APPS,
+        appAction: rawLock.appAction === 'close' ? 'close' : 'minimize',
+      };
+
       return {
         tasks,
         filter,
@@ -165,6 +183,7 @@
         todaySessions: sameDay && typeof parsed.todaySessions === 'number' ? Math.max(0, Math.floor(parsed.todaySessions)) : 0,
         soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
         theme: parsed.theme === 'dark' || parsed.theme === 'light' ? parsed.theme : getPreferredTheme(),
+        focusLock,
       };
     } catch {
       return fallback;
@@ -201,6 +220,21 @@
   const durationDecBtn = document.getElementById('duration-dec-btn');
   const durationIncBtn = document.getElementById('duration-inc-btn');
   const customMinutesInput = document.getElementById('custom-minutes-input');
+
+  const focusLockToggle = document.getElementById('focus-lock-toggle');
+  const extStatusPill = document.getElementById('ext-status-pill');
+  const extStatusText = document.getElementById('ext-status-text');
+  const desktopStatusPill = document.getElementById('desktop-status-pill');
+  const desktopStatusText = document.getElementById('desktop-status-text');
+  const lockEmergencyBtn = document.getElementById('lock-emergency-btn');
+  const blockedSitesInput = document.getElementById('blocked-sites-input');
+  const blockedAppsInput = document.getElementById('blocked-apps-input');
+  const blockedAppActionSelect = document.getElementById('blocked-app-action');
+
+  let extConnected = false;
+  let desktopConnected = false;
+  let lockHeartbeatId = null;
+  let desktopHealthTimerId = null;
 
   const gardenSvg = document.getElementById('garden-svg');
   const gardenPlants = document.getElementById('garden-plants');
@@ -575,6 +609,7 @@
     resetTimerBtn.disabled = !state.isRunning && isAtFullDuration;
 
     renderDurationPicker();
+    syncFocusLock();
 
     if (state.isRunning) {
       document.title = `${formatted} · ${modeConfig.label} · Focus Garden`;
@@ -983,6 +1018,173 @@
     }
   });
 
+  // Optional Focus Lock bridge (Browser Extension + Local Windows Helper)
+  function parseCommaList(str) {
+    return String(str || '')
+      .split(/[,;\n]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
+  function isFocusLockActiveNow() {
+    return Boolean(
+      state.focusLock &&
+      state.focusLock.enabled &&
+      state.isRunning &&
+      state.mode === 'work'
+    );
+  }
+
+  function renderFocusLockUI() {
+    if (!focusLockToggle) return;
+    focusLockToggle.checked = Boolean(state.focusLock.enabled);
+    if (document.activeElement !== blockedSitesInput) blockedSitesInput.value = state.focusLock.blockedSites;
+    if (document.activeElement !== blockedAppsInput) blockedAppsInput.value = state.focusLock.blockedApps;
+    blockedAppActionSelect.value = state.focusLock.appAction;
+
+    extStatusPill.classList.toggle('is-connected', extConnected);
+    extStatusText.textContent = extConnected ? 'Extension: Ready' : 'Extension: Off';
+
+    desktopStatusPill.classList.toggle('is-connected', desktopConnected);
+    desktopStatusText.textContent = desktopConnected ? 'Desktop: Ready' : 'Desktop: Offline';
+
+    lockEmergencyBtn.hidden = !isFocusLockActiveNow();
+  }
+
+  function buildLockPayload(forceInactive = false) {
+    const active = !forceInactive && isFocusLockActiveNow();
+    return {
+      active,
+      endsAt: active ? state.endTimestamp : null,
+      blockedSites: parseCommaList(state.focusLock.blockedSites),
+      blockedApps: parseCommaList(state.focusLock.blockedApps),
+      action: state.focusLock.appAction,
+    };
+  }
+
+  function syncFocusLock(forceInactive = false) {
+    const payload = buildLockPayload(forceInactive);
+    renderFocusLockUI();
+
+    // 1. Notify Chrome/Edge extension (works over file://, localhost, and Vercel)
+    try {
+      window.postMessage({ type: 'FOCUS_GARDEN_LOCK', payload }, '*');
+    } catch {
+      // Ignore messaging failures
+    }
+
+    // 2. Notify optional local Windows desktop app blocker helper (127.0.0.1:47821)
+    if (typeof window.fetch === 'function' && (desktopConnected || payload.active)) {
+      window.fetch(`${DESKTOP_BLOCKER_URL}/state`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+        .then((res) => {
+          const ok = res.ok;
+          if (desktopConnected !== ok) {
+            desktopConnected = ok;
+            renderFocusLockUI();
+          }
+        })
+        .catch(() => {
+          if (desktopConnected) {
+            desktopConnected = false;
+            renderFocusLockUI();
+          }
+        });
+    }
+
+    // Maintain gentle 4s heartbeat while locked so desktop helper never hits fail-safe timeout
+    if (payload.active && lockHeartbeatId === null) {
+      lockHeartbeatId = window.setInterval(() => {
+        if (isFocusLockActiveNow()) {
+          syncFocusLock(false);
+        } else {
+          window.clearInterval(lockHeartbeatId);
+          lockHeartbeatId = null;
+        }
+      }, 4000);
+    } else if (!payload.active && lockHeartbeatId !== null) {
+      window.clearInterval(lockHeartbeatId);
+      lockHeartbeatId = null;
+    }
+  }
+
+  function checkDesktopBlockerHealth() {
+    if (typeof window.fetch !== 'function') return;
+    window.fetch(`${DESKTOP_BLOCKER_URL}/health`, { method: 'GET' })
+      .then((res) => res.ok)
+      .then((ok) => {
+        if (desktopConnected !== ok) {
+          desktopConnected = ok;
+          renderFocusLockUI();
+        }
+      })
+      .catch(() => {
+        if (desktopConnected) {
+          desktopConnected = false;
+          renderFocusLockUI();
+        }
+      });
+  }
+
+  window.addEventListener('message', (event) => {
+    if (event.source !== window || !event.data || typeof event.data !== 'object') return;
+    if (event.data.type === 'FOCUS_GARDEN_EXT_READY') {
+      extConnected = true;
+      renderFocusLockUI();
+      if (isFocusLockActiveNow()) syncFocusLock(false);
+    }
+  });
+
+  if (focusLockToggle) {
+    focusLockToggle.addEventListener('change', () => {
+      state.focusLock.enabled = focusLockToggle.checked;
+      saveState();
+      syncFocusLock(!state.focusLock.enabled);
+      notify(
+        state.focusLock.enabled
+          ? 'Focus Lock enabled. Distracting sites & apps will pause during Work sessions.'
+          : 'Focus Lock turned off. Everything is unlocked.',
+        { toast: true }
+      );
+    });
+    blockedSitesInput.addEventListener('change', () => {
+      state.focusLock.blockedSites = blockedSitesInput.value.trim();
+      saveState();
+      syncFocusLock(false);
+    });
+    blockedAppsInput.addEventListener('change', () => {
+      state.focusLock.blockedApps = blockedAppsInput.value.trim();
+      saveState();
+      syncFocusLock(false);
+    });
+    blockedAppActionSelect.addEventListener('change', () => {
+      state.focusLock.appAction = blockedAppActionSelect.value === 'close' ? 'close' : 'minimize';
+      saveState();
+      syncFocusLock(false);
+    });
+    lockEmergencyBtn.addEventListener('click', () => {
+      state.focusLock.enabled = false;
+      saveState();
+      syncFocusLock(true);
+      notify('Focus Lock unlocked.', { toast: true });
+    });
+  }
+
+  window.addEventListener('pagehide', () => {
+    try {
+      window.postMessage({ type: 'FOCUS_GARDEN_LOCK', payload: { active: false } }, '*');
+      if (navigator.sendBeacon && desktopConnected) {
+        const blob = new Blob([JSON.stringify({ active: false })], { type: 'application/json' });
+        navigator.sendBeacon(`${DESKTOP_BLOCKER_URL}/state`, blob);
+      }
+    } catch {
+      // Ignore unload cleanup errors
+    }
+  });
+
   // Initial render
   applyTheme();
   applySoundToggle();
@@ -990,6 +1192,11 @@
   renderTimer();
   renderTasks();
   renderGarden();
+  renderFocusLockUI();
+  window.postMessage({ type: 'FOCUS_GARDEN_EXT_PING' }, '*');
+  checkDesktopBlockerHealth();
+  desktopHealthTimerId = window.setInterval(checkDesktopBlockerHealth, 8000);
+  void desktopHealthTimerId;
 
   if (state.isRunning) {
     startTickInterval();

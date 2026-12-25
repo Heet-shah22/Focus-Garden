@@ -219,6 +219,65 @@
             Complete a task or focus session to sprout your garden.
           </figcaption>
         </figure>
+
+        <section class="focus-lock-panel" id="focus-lock-panel" aria-labelledby="focus-lock-title">
+          <div class="focus-lock-head">
+            <div>
+              <h3 id="focus-lock-title" class="focus-lock-title">Focus Lock <span class="focus-lock-opt">Optional</span></h3>
+              <p class="focus-lock-sub">Pause distracting sites &amp; apps during Work sessions.</p>
+            </div>
+            <label class="lock-switch" aria-label="Enable optional Focus Lock">
+              <input type="checkbox" id="focus-lock-toggle" />
+              <span class="lock-slider" aria-hidden="true"></span>
+            </label>
+          </div>
+
+          <div class="lock-status-row">
+            <span class="lock-status-pill" id="ext-status-pill">
+              <span class="lock-dot" aria-hidden="true"></span>
+              <span id="ext-status-text">Extension: Off</span>
+            </span>
+            <span class="lock-status-pill" id="desktop-status-pill">
+              <span class="lock-dot" aria-hidden="true"></span>
+              <span id="desktop-status-text">Desktop: Offline</span>
+            </span>
+            <button type="button" class="lock-unlock-btn" id="lock-emergency-btn" hidden>Unlock</button>
+          </div>
+
+          <details class="lock-details">
+            <summary>Configure blocked sites &amp; apps</summary>
+            <div class="lock-fields">
+              <label class="lock-field">
+                <span>Blocked websites (comma-separated)</span>
+                <input
+                  type="text"
+                  id="blocked-sites-input"
+                  placeholder="youtube.com, instagram.com, reddit.com"
+                  autocomplete="off"
+                />
+              </label>
+              <label class="lock-field">
+                <span>Blocked Windows apps (process names)</span>
+                <input
+                  type="text"
+                  id="blocked-apps-input"
+                  placeholder="Discord, Spotify, Steam, WhatsApp"
+                  autocomplete="off"
+                />
+              </label>
+              <label class="lock-field lock-field-inline">
+                <span>App action</span>
+                <select id="blocked-app-action">
+                  <option value="minimize">Minimize (safe — keeps work)</option>
+                  <option value="close">Close gracefully (WM_CLOSE)</option>
+                </select>
+              </label>
+              <p class="lock-hint">
+                See <code>FOCUS-LOCK-SETUP.md</code> to load <code>extension/</code> in Edge/Chrome or run <code>desktop-blocker/Start Focus Blocker.bat</code>.
+              </p>
+            </div>
+          </details>
+        </section>
       </section>
 
       <!-- Task List Card -->

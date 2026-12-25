@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Paused · Focus Garden</title>
+  <link rel="stylesheet" href="blocked.css" />
+</head>
+<body>
+  <main class="card">
+    <div class="mark" aria-hidden="true">🌱</div>
+    <p class="eyebrow">Focus Lock Active</p>
+    <h1>Stay with your session.</h1>
+    <p class="lead">
+      <strong id="site-name">This site</strong> is paused gently until your focus timer finishes.
+    </p>
+    <div class="countdown" id="countdown" hidden>
+      <span class="countdown-label">Time left</span>
+      <span class="countdown-time" id="countdown-time">--:--</span>
+    </div>
+    <p class="hint">
+      You can pause, reset, or turn off Focus Lock anytime inside Focus Garden or from the extension icon.
+    </p>
+  </main>
+  <script src="blocked.js"></script>
+</body>
+</html>

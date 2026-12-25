@@ -612,6 +612,213 @@ html[data-theme='dark'] .icon-moon {
   padding-right: 4px;
 }
 
+/* Optional Focus Lock panel */
+.focus-lock-panel {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.focus-lock-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.focus-lock-title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.focus-lock-opt {
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+}
+
+.focus-lock-sub {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.lock-switch {
+  position: relative;
+  display: inline-block;
+  width: 42px;
+  height: 24px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.lock-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.lock-slider {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--border-strong);
+  transition: background-color var(--transition);
+}
+
+.lock-slider::before {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  left: 3px;
+  top: 3px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform var(--transition);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.lock-switch input:checked + .lock-slider {
+  background: var(--accent);
+}
+
+.lock-switch input:checked + .lock-slider::before {
+  transform: translateX(18px);
+}
+
+.lock-switch input:focus-visible + .lock-slider {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.lock-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.lock-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.lock-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+.lock-status-pill.is-connected {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.lock-status-pill.is-connected .lock-dot {
+  background: var(--accent);
+}
+
+.lock-unlock-btn {
+  margin-left: auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lock-unlock-btn:hover {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.lock-details summary {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.lock-details summary:hover {
+  color: var(--text);
+}
+
+.lock-fields {
+  display: grid;
+  gap: 9px;
+  margin-top: 10px;
+}
+
+.lock-field {
+  display: grid;
+  gap: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.lock-field input,
+.lock-field select {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-elevated);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.lock-field input:focus,
+.lock-field select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.lock-hint {
+  margin: 2px 0 0;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.lock-hint code {
+  font-size: 0.7rem;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--surface-elevated);
+}
+
 /* Buttons */
 .timer-controls {
   display: flex;
