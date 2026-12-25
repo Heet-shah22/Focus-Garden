@@ -5,8 +5,13 @@
   "description": "Optional companion extension for Focus Garden. Automatically blocks distracting websites while your focus timer is active.",
   "permissions": [
     "declarativeNetRequest",
+    "declarativeNetRequestWithHostAccess",
+    "tabs",
     "storage",
     "alarms"
+  ],
+  "host_permissions": [
+    "<all_urls>"
   ],
   "background": {
     "service_worker": "background.js"

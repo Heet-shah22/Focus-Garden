@@ -23,6 +23,41 @@ async function clearBlockRules() {
   }
 }
 
+function matchBlockedDomain(urlStr, domains) {
+  if (!urlStr || !domains.length) return '';
+  try {
+    const u = new URL(urlStr);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+    const host = u.hostname.toLowerCase();
+    for (const d of domains) {
+      if (host === d || host.endsWith('.' + d)) return d;
+    }
+  } catch {
+    return '';
+  }
+  return '';
+}
+
+function blockedPageUrl(domain, endsAt) {
+  return chrome.runtime.getURL(`blocked.html?site=${encodeURIComponent(domain)}&endsAt=${endsAt || ''}`);
+}
+
+async function redirectOpenBlockedTabs(domains, endsAt) {
+  if (!domains.length || !chrome.tabs) return;
+  try {
+    const tabs = await chrome.tabs.query({});
+    for (const tab of tabs) {
+      if (!tab.id || !tab.url) continue;
+      const hit = matchBlockedDomain(tab.url, domains);
+      if (hit) {
+        await chrome.tabs.update(tab.id, { url: blockedPageUrl(hit, endsAt) });
+      }
+    }
+  } catch {
+    // Ignore tab permission/closed-tab race errors
+  }
+}
+
 async function applyLockState(payload) {
   const active = Boolean(payload && payload.active);
   const endsAt = typeof payload?.endsAt === 'number' ? payload.endsAt : null;
@@ -63,6 +98,9 @@ async function applyLockState(payload) {
     [STATE_KEY]: { active: true, endsAt, domains },
   });
 
+  // Also pause any already-open distracting tabs immediately
+  await redirectOpenBlockedTabs(domains, endsAt);
+
   await chrome.alarms.clear(ALARM_NAME);
   if (endsAt && endsAt > now) {
     chrome.alarms.create(ALARM_NAME, { when: endsAt + 1000 });
@@ -73,6 +111,23 @@ async function applyLockState(payload) {
 
   return { active: true, domains };
 }
+
+// Fallback listener catches SPA/cached navigations immediately as well
+chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
+  const url = changeInfo.url || tab?.url;
+  if (!url || (!url.startsWith('http://') && !url.startsWith('https://'))) return;
+  const data = await chrome.storage.local.get(STATE_KEY);
+  const s = data[STATE_KEY];
+  if (!s || !s.active || !Array.isArray(s.domains) || !s.domains.length) return;
+  if (s.endsAt && s.endsAt <= Date.now()) {
+    await applyLockState({ active: false });
+    return;
+  }
+  const hit = matchBlockedDomain(url, s.domains);
+  if (hit) {
+    chrome.tabs.update(tabId, { url: blockedPageUrl(hit, s.endsAt) }).catch(() => {});
+  }
+});
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (!message || typeof message !== 'object') return false;

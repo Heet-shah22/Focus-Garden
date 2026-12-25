@@ -112,6 +112,22 @@ def enforce_windows_lock() -> int:
     handled = 0
     WNDENUMPROC = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
 
+    def _window_matches(exe_name: str, title: str) -> bool:
+        if exe_name in PROTECTED_APPS:
+            return False
+        title_l = title.lower()
+        for target in apps:
+            # Match exact process name ("discord" == "discord")
+            # OR dotted variant ("whatsapp" matches "whatsapp.root.exe" on Windows 11)
+            # OR UWP/Store window title ("ApplicationFrameHost" hosting "WhatsApp")
+            if exe_name == target or exe_name.startswith(target + ".") or exe_name.startswith(target + "-"):
+                return True
+            if exe_name == "applicationframehost" and target in title_l:
+                return True
+            if len(target) >= 4 and target in exe_name:
+                return True
+        return False
+
     def enum_cb(hwnd: int, _lparam: int) -> bool:
         nonlocal handled
         if not user32.IsWindowVisible(hwnd):
@@ -124,6 +140,14 @@ def enforce_windows_lock() -> int:
         if not pid.value or pid.value == os.getpid():
             return True
 
+        # Read window title safely
+        tlen = user32.GetWindowTextLengthW(hwnd)
+        title = ""
+        if tlen > 0:
+            tbuf = ctypes.create_unicode_buffer(tlen + 1)
+            user32.GetWindowTextW(hwnd, tbuf, tlen + 1)
+            title = tbuf.value
+
         handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid.value)
         if not handle:
             return True
@@ -132,11 +156,13 @@ def enforce_windows_lock() -> int:
             size = wt.DWORD(len(buf))
             if kernel32.QueryFullProcessImageNameW(handle, 0, buf, ctypes.byref(size)):
                 exe_name = os.path.splitext(os.path.basename(buf.value))[0].lower()
-                if exe_name in apps:
+                if _window_matches(exe_name, title):
                     if action == "close":
                         user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
+                        user32.ShowWindow(hwnd, SW_MINIMIZE)
                     else:
                         user32.ShowWindow(hwnd, SW_MINIMIZE)
+                    print(f"[Focus Garden] {action.title()}d: {exe_name} ({title or 'window'})", flush=True)
                     handled += 1
         finally:
             kernel32.CloseHandle(handle)
