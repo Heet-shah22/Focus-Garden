@@ -8,21 +8,30 @@
   const MODES = {
     work: {
       label: 'Work',
-      durationMs: 25 * 60 * 1000,
+      defaultMinutes: 25,
+      minMinutes: 1,
+      maxMinutes: 180,
+      presets: [15, 25, 45, 60, 90],
       readyText: 'Ready to focus',
       runningText: 'Focusing',
       pausedText: 'Paused',
     },
     shortBreak: {
       label: 'Short Break',
-      durationMs: 5 * 60 * 1000,
+      defaultMinutes: 5,
+      minMinutes: 1,
+      maxMinutes: 60,
+      presets: [3, 5, 10],
       readyText: 'Time for a short rest',
       runningText: 'Short break',
       pausedText: 'Break paused',
     },
     longBreak: {
       label: 'Long Break',
-      durationMs: 15 * 60 * 1000,
+      defaultMinutes: 15,
+      minMinutes: 1,
+      maxMinutes: 60,
+      presets: [10, 15, 20, 30],
       readyText: 'Time for a long rest',
       runningText: 'Long break',
       pausedText: 'Break paused',
@@ -30,6 +39,18 @@
   };
 
   const MODE_ORDER = ['work', 'shortBreak', 'longBreak'];
+
+  function clampMinutes(mode, value) {
+    const cfg = MODES[mode] || MODES.work;
+    const num = Math.round(Number(value));
+    if (!Number.isFinite(num)) return cfg.defaultMinutes;
+    return Math.min(cfg.maxMinutes, Math.max(cfg.minMinutes, num));
+  }
+
+  function getModeDurationMs(mode) {
+    const mins = (state && state.durations && state.durations[mode]) || MODES[mode].defaultMinutes;
+    return mins * 60 * 1000;
+  }
 
   function getTodayKey() {
     const now = new Date();
@@ -54,11 +75,17 @@
   }
 
   function createDefaultState() {
+    const durations = {
+      work: MODES.work.defaultMinutes,
+      shortBreak: MODES.shortBreak.defaultMinutes,
+      longBreak: MODES.longBreak.defaultMinutes,
+    };
     return {
       tasks: [],
       filter: 'all',
       mode: 'work',
-      remainingMs: MODES.work.durationMs,
+      durations,
+      remainingMs: durations.work * 60 * 1000,
       isRunning: false,
       endTimestamp: null,
       todayKey: getTodayKey(),
@@ -76,8 +103,15 @@
       const parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object') return fallback;
 
+      const rawDurations = parsed.durations && typeof parsed.durations === 'object' ? parsed.durations : {};
+      const durations = {
+        work: clampMinutes('work', rawDurations.work ?? MODES.work.defaultMinutes),
+        shortBreak: clampMinutes('shortBreak', rawDurations.shortBreak ?? MODES.shortBreak.defaultMinutes),
+        longBreak: clampMinutes('longBreak', rawDurations.longBreak ?? MODES.longBreak.defaultMinutes),
+      };
+
       const mode = Object.prototype.hasOwnProperty.call(MODES, parsed.mode) ? parsed.mode : 'work';
-      const maxDuration = MODES[mode].durationMs;
+      const maxDuration = durations[mode] * 60 * 1000;
       const filter = ['all', 'active', 'done'].includes(parsed.filter) ? parsed.filter : 'all';
       const todayKey = getTodayKey();
       const sameDay = parsed.todayKey === todayKey;
@@ -123,6 +157,7 @@
         tasks,
         filter,
         mode,
+        durations,
         remainingMs,
         isRunning,
         endTimestamp,
@@ -160,6 +195,12 @@
   const iconPause = document.getElementById('toggle-timer-icon-pause');
   const resetTimerBtn = document.getElementById('reset-timer-btn');
   const cycleDots = document.getElementById('cycle-dots');
+  const durationPicker = document.getElementById('duration-picker');
+  const durationPresetsEl = document.getElementById('duration-presets');
+  const durationLabel = document.getElementById('duration-label');
+  const durationDecBtn = document.getElementById('duration-dec-btn');
+  const durationIncBtn = document.getElementById('duration-inc-btn');
+  const customMinutesInput = document.getElementById('custom-minutes-input');
 
   const gardenSvg = document.getElementById('garden-svg');
   const gardenPlants = document.getElementById('garden-plants');
@@ -445,14 +486,65 @@
     gardenSvg.setAttribute('aria-label', ariaSummary);
   }
 
+  function renderDurationPicker() {
+    if (!durationPicker || !durationPresetsEl || !customMinutesInput) return;
+    const cfg = MODES[state.mode];
+    const currentMin = state.durations[state.mode];
+    const disabled = state.isRunning;
+
+    durationPicker.classList.toggle('is-disabled', disabled);
+    if (durationLabel) durationLabel.textContent = `Custom ${cfg.label.toLowerCase()}`;
+
+    durationPresetsEl.innerHTML = '';
+    cfg.presets.forEach((mins) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'preset-chip';
+      btn.dataset.minutes = String(mins);
+      btn.textContent = `${mins}m`;
+      btn.disabled = disabled;
+      btn.setAttribute('aria-pressed', String(mins === currentMin));
+      btn.setAttribute('aria-label', `Set ${cfg.label} duration to ${mins} minutes`);
+      btn.addEventListener('click', () => setModeDuration(state.mode, mins));
+      durationPresetsEl.appendChild(btn);
+    });
+
+    customMinutesInput.min = String(cfg.minMinutes);
+    customMinutesInput.max = String(cfg.maxMinutes);
+    if (document.activeElement !== customMinutesInput) {
+      customMinutesInput.value = String(currentMin);
+    }
+    customMinutesInput.disabled = disabled;
+    durationDecBtn.disabled = disabled || currentMin <= cfg.minMinutes;
+    durationIncBtn.disabled = disabled || currentMin >= cfg.maxMinutes;
+  }
+
+  function setModeDuration(mode, rawMinutes) {
+    if (state.isRunning || !Object.prototype.hasOwnProperty.call(MODES, mode)) return;
+    const mins = clampMinutes(mode, rawMinutes);
+    state.durations[mode] = mins;
+    if (state.mode === mode) {
+      state.remainingMs = mins * 60 * 1000;
+      state.endTimestamp = null;
+    }
+    saveState();
+    renderTimer();
+    notify(`${MODES[mode].label} duration set to ${mins} ${mins === 1 ? 'minute' : 'minutes'}.`);
+  }
+
   function renderTimer() {
     const modeConfig = MODES[state.mode];
     root.dataset.mode = state.mode;
 
     modeTabs.forEach((tab) => {
-      const selected = tab.dataset.mode === state.mode;
+      const tabMode = tab.dataset.mode;
+      const selected = tabMode === state.mode;
       tab.setAttribute('aria-selected', String(selected));
       tab.tabIndex = selected ? 0 : -1;
+      const tabTime = tab.querySelector('.tab-time');
+      if (tabTime && state.durations[tabMode]) {
+        tabTime.textContent = `${state.durations[tabMode]}m`;
+      }
       if (selected) {
         timerPanel.setAttribute('aria-labelledby', tab.id);
       }
@@ -461,7 +553,7 @@
     const formatted = formatTime(state.remainingMs);
     timerDisplay.textContent = formatted;
 
-    const totalMs = modeConfig.durationMs;
+    const totalMs = getModeDurationMs(state.mode);
     const progress = totalMs > 0 ? (totalMs - state.remainingMs) / totalMs : 0;
     const offset = RING_CIRCUMFERENCE * Math.min(1, Math.max(0, progress));
     timerProgress.setAttribute('stroke-dasharray', String(RING_CIRCUMFERENCE.toFixed(3)));
@@ -481,6 +573,8 @@
     iconPlay.hidden = state.isRunning;
     iconPause.hidden = !state.isRunning;
     resetTimerBtn.disabled = !state.isRunning && isAtFullDuration;
+
+    renderDurationPicker();
 
     if (state.isRunning) {
       document.title = `${formatted} · ${modeConfig.label} · Focus Garden`;
@@ -509,21 +603,22 @@
       state.todaySessions += 1;
       const takeLongBreak = state.todaySessions % 4 === 0;
       state.mode = takeLongBreak ? 'longBreak' : 'shortBreak';
-      state.remainingMs = MODES[state.mode].durationMs;
+      state.remainingMs = getModeDurationMs(state.mode);
+      const breakMin = state.durations[state.mode];
       saveState();
       renderCycleAndStats();
       renderGarden();
       renderTimer();
       notify(
         takeLongBreak
-          ? 'Work session complete! Enjoy a 15-minute long break.'
-          : 'Work session complete! Time for a 5-minute short break.',
+          ? `Work session complete! Enjoy a ${breakMin}-minute long break.`
+          : `Work session complete! Time for a ${breakMin}-minute short break.`,
         { toast: true }
       );
       document.title = 'Break time · Focus Garden';
     } else {
       state.mode = 'work';
-      state.remainingMs = MODES.work.durationMs;
+      state.remainingMs = getModeDurationMs('work');
       saveState();
       renderTimer();
       notify('Break finished. Ready for your next focus session.', { toast: true });
@@ -567,7 +662,7 @@
       notify(`${MODES[state.mode].label} timer paused at ${formatTime(state.remainingMs)}.`);
     } else {
       if (state.remainingMs <= 0) {
-        state.remainingMs = MODES[state.mode].durationMs;
+        state.remainingMs = getModeDurationMs(state.mode);
       }
       state.isRunning = true;
       state.endTimestamp = Date.now() + state.remainingMs;
@@ -582,7 +677,7 @@
     stopTickInterval();
     state.isRunning = false;
     state.endTimestamp = null;
-    state.remainingMs = MODES[state.mode].durationMs;
+    state.remainingMs = getModeDurationMs(state.mode);
     saveState();
     renderTimer();
     notify(`${MODES[state.mode].label} timer reset to ${formatTime(state.remainingMs)}.`);
@@ -595,7 +690,7 @@
     state.mode = nextMode;
     state.isRunning = false;
     state.endTimestamp = null;
-    state.remainingMs = MODES[nextMode].durationMs;
+    state.remainingMs = getModeDurationMs(nextMode);
     saveState();
     renderTimer();
     notify(`Switched to ${MODES[nextMode].label} mode (${formatTime(state.remainingMs)}).`);
@@ -842,6 +937,25 @@
 
   toggleTimerBtn.addEventListener('click', toggleTimer);
   resetTimerBtn.addEventListener('click', resetTimer);
+
+  if (durationDecBtn && durationIncBtn && customMinutesInput) {
+    durationDecBtn.addEventListener('click', () => {
+      setModeDuration(state.mode, state.durations[state.mode] - 1);
+    });
+    durationIncBtn.addEventListener('click', () => {
+      setModeDuration(state.mode, state.durations[state.mode] + 1);
+    });
+    customMinutesInput.addEventListener('change', () => {
+      setModeDuration(state.mode, customMinutesInput.value);
+    });
+    customMinutesInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        setModeDuration(state.mode, customMinutesInput.value);
+        customMinutesInput.blur();
+      }
+    });
+  }
 
   taskForm.addEventListener('submit', (event) => {
     event.preventDefault();

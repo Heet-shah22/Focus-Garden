@@ -167,6 +167,29 @@
               Reset
             </button>
           </div>
+
+          <div class="duration-picker" id="duration-picker" aria-label="Customize session duration">
+            <div class="duration-presets" id="duration-presets" role="group" aria-label="Quick duration presets"></div>
+            <div class="duration-custom">
+              <label for="custom-minutes-input" class="duration-label" id="duration-label">Custom</label>
+              <div class="duration-stepper">
+                <button type="button" id="duration-dec-btn" class="stepper-btn" aria-label="Decrease minutes by 1">−</button>
+                <input
+                  type="number"
+                  id="custom-minutes-input"
+                  class="duration-input"
+                  min="1"
+                  max="180"
+                  step="1"
+                  value="25"
+                  inputmode="numeric"
+                  aria-label="Duration in minutes"
+                />
+                <span class="duration-unit">min</span>
+                <button type="button" id="duration-inc-btn" class="stepper-btn" aria-label="Increase minutes by 1">+</button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <figure class="garden-plot" aria-labelledby="garden-caption">
