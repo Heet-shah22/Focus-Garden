@@ -173,12 +173,13 @@ class BlockerHandler(BaseHTTPRequestHandler):
 
     def _set_cors(self) -> None:
         origin = self.headers.get("Origin", "")
-        if origin == "null" or origin.startswith("http://127.0.0.1") or origin.startswith("http://localhost") or origin.endswith(".vercel.app"):
-            self.send_header("Access-Control-Allow-Origin", origin)
+        if not origin or origin == "null" or origin.startswith("http://127.0.0.1") or origin.startswith("http://localhost") or origin.endswith(".vercel.app"):
+            self.send_header("Access-Control-Allow-Origin", origin or "*")
         else:
             self.send_header("Access-Control-Allow-Origin", "null")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Private-Network", "true")
         self.send_header("Vary", "Origin")
 
     def _send_json(self, code: int, payload: dict) -> None:
