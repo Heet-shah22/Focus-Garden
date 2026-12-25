@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.FocusGarden" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/fg_accent</item>
+        <item name="colorOnPrimary">@color/fg_accent_ink</item>
+        <item name="colorSurface">@color/fg_surface</item>
+        <item name="colorOnSurface">@color/fg_text</item>
+        <item name="android:windowBackground">@color/fg_bg</item>
+        <item name="android:statusBarColor">@color/fg_bg</item>
+        <item name="android:navigationBarColor">@color/fg_bg</item>
+    </style>
+</resources>

@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/fg_bg"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="28dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_card"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:padding="28dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:letterSpacing="0.14"
+            android:text="FOCUS LOCK ACTIVE"
+            android:textColor="@color/fg_accent"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:text="Stay with your session."
+            android:textColor="@color/fg_text"
+            android:textSize="24sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvBlockedApp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:text="This app is paused until your focus timer finishes."
+            android:textColor="@color/fg_text_muted"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/tvBlockedCountdown"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:background="@drawable/bg_pill_box"
+            android:fontFeatureSettings="tnum"
+            android:paddingHorizontal="24dp"
+            android:paddingVertical="10dp"
+            android:text="--:--"
+            android:textColor="@color/fg_accent"
+            android:textSize="32sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnReturnFocus"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:layout_marginTop="20dp"
+            android:paddingHorizontal="26dp"
+            android:text="Return to Focus Garden"
+            android:textColor="@color/fg_accent_ink"
+            app:backgroundTint="@color/fg_accent"
+            app:cornerRadius="24dp" />
+
+        <Button
+            android:id="@+id/btnEmergencyUnlock"
+            style="?attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginTop="6dp"
+            android:text="Emergency Unlock"
+            android:textColor="@color/fg_text_muted" />
+    </LinearLayout>
+</LinearLayout>

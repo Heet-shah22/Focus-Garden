@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Focus Garden</string>
+    <string name="accessibility_desc">Optional Focus Garden app blocker. While Focus Lock is enabled and your focus timer is running, it pauses your selected distracting apps and shows a calm reminder screen. Nothing is ever blocked when Focus Lock is off or the timer finishes.</string>
+</resources>
